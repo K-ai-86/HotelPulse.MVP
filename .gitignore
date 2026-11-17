@@ -1,0 +1,23 @@
+﻿# Bancos de dados
+*.db
+*.sqlite
+*.sqlite3
+
+# Arquivos Python temporários
+__pycache__/
+*.py[cod]
+
+# Ambientes virtuais
+.venv/
+venv/
+env/
+
+# Configurações e segredos
+.env
+.env.*
+!.env.example
+secrets.toml
+
+# Arquivos temporários e backups
+*.bak
+*.log
