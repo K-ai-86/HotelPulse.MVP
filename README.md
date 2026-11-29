@@ -1,11 +1,15 @@
 # HotelPulse MVP
 
-Implementação da arquitetura:
+Plataforma de inteligência hoteleira com foco em Revenue Management e previsão de cancelamento de reservas.
 
-```
+## 1. Arquitetura do projeto
+
+### Módulo de Revenue Management
+
+```text
 DADOS DO HOTEL   CONCORRÊNCIA
         └───────┬───────┘
-              PostgreSQL
+              SQLite
                   ↓
             Python/Pandas
                   ↓
@@ -16,67 +20,147 @@ DADOS DO HOTEL   CONCORRÊNCIA
              Dashboard
 ```
 
-## Como rodar
+### Módulo de previsão de cancelamentos
+
+```text
+BASE DE RESERVAS
+       ↓
+PRÉ-PROCESSAMENTO
+       ↓
+TREINAMENTO DOS MODELOS
+       ↓
+MODELO HISTGRADIENTBOOSTING
+       ↓
+APLICATIVO STREAMLIT
+       ↓
+PROBABILIDADE DE CANCELAMENTO
+       ↓
+HISTÓRICO DE PREVISÕES
+```
+
+## 2. Módulo de Revenue Management
+
+O módulo de Revenue Management realiza análise de desempenho hoteleiro, acompanhamento da concorrência, classificação de demanda e geração de recomendações tarifárias.
+
+### Como executar
 
 ```bash
-# 1. Instalar dependências
+# Instalar dependências
 pip install -r requirements.txt
 
-# 2. Rodar o pipeline completo (cria banco, gera dados de exemplo, roda o motor)
+# Rodar o pipeline principal
 python main.py
 
-# 3. Abrir o dashboard
+# Abrir o dashboard
 streamlit run dashboard/app.py
 ```
 
-Por padrão usa **SQLite local** (`hotelpulse.db`) — zero configuração,
-ótimo para testar hoje mesmo. Para produção, defina:
+Por padrão, utiliza SQLite local (`hotelpulse.db`). Para produção, é possível configurar PostgreSQL por meio da variável de ambiente `DATABASE_URL`.
+
+## 3. Módulo de previsão de cancelamentos
+
+O módulo de previsão utiliza técnicas de Machine Learning para estimar a probabilidade de uma reserva ser cancelada.
+
+### Base de dados
+
+- **Nome:** Hotel Booking Demand
+- **Fonte:** Dataset público disponível no GitHub.
+- **Registros:** 119.390 reservas.
+- **Variáveis originais:** 32 colunas.
+- **Variável-alvo:** `is_canceled`.
+- **Tipo de problema:** Classificação binária.
+
+A variável-alvo representa:
+- `0`: reserva não cancelada.
+- `1`: reserva cancelada.
+
+### Experimentos
+
+Foram realizados seis experimentos, utilizando três algoritmos principais:
+
+- Regressão Logística.
+- Árvore de Decisão.
+- Random Forest.
+- HistGradientBoosting.
+
+Foram avaliadas diferentes configurações de dados e modelos, utilizando o mesmo conjunto de teste.
+
+O modelo HistGradientBoosting foi selecionado por apresentar o melhor resultado geral em acurácia e F1-score entre os seis experimentos.
+
+### Resultados do modelo selecionado
+
+| Métrica | Resultado |
+|---|---:|
+| Acurácia | 80,46% |
+| Precisão | 69,11% |
+| Recall | 85,43% |
+| F1-score | 76,41% |
+
+### Como executar a previsão
+
+Com o terminal aberto na pasta principal do projeto:
 
 ```bash
-export DATABASE_URL="postgresql+psycopg2://usuario:senha@host:5432/hotelpulse"
+# Instalar dependências
+pip install -r requirements.txt
+
+# Abrir o aplicativo de previsão
+py -m streamlit run previsao_cancelamento.py
 ```
 
-e rode `python main.py` de novo — o schema é criado automaticamente.
+O aplicativo utiliza o modelo previamente treinado e salvo em:
 
-## Estrutura
+`modelos/hotelpulse_hgb.joblib`
+
+O usuário informa os dados de uma reserva e o sistema apresenta a classificação prevista e a probabilidade estimada de cancelamento.
+
+As previsões realizadas são registradas em `registros_previsoes.csv`.
+
+### Treinamento do modelo
+
+Para preparar os dados e executar os experimentos novamente:
+
+```bash
+py preparar_dados.py
+```
+
+Esse procedimento gera o modelo treinado utilizado pelo aplicativo de previsão.
+
+**Observação:** não é necessário executar o treinamento toda vez que o aplicativo for aberto. O modelo salvo pode ser carregado diretamente.
+
+## 4. Estrutura do projeto
 
 | Pasta/arquivo | Responsabilidade |
 |---|---|
-| `db/schema.sql` | Modelo de dados (hotéis, dados diários, concorrentes, tarifas, recomendações) |
-| `db/database.py` | Conexão e execução de queries |
-| `ingestion/hotel_data.py` | Entrada de dados do hotel (manual, CSV, ou futura API do PMS) |
-| `ingestion/competitor_data.py` | Entrada de dados de concorrência (manual por enquanto — ver nota abaixo) |
-| `ingestion/mock_data_generator.py` | Gera dados fictícios para testar tudo hoje |
-| `engine/revenue_engine.py` | Regras de decisão (aumentar/manter/promover) + geração da mensagem |
-| `dashboard/app.py` | Dashboard com os 4 módulos: Visão do hotel, Concorrência, Demanda, Recomendações |
-| `main.py` | Roda o pipeline inteiro de ponta a ponta |
+| `db/` | Estrutura e conexão com o banco de dados |
+| `ingestion/` | Entrada de dados do hotel e concorrência |
+| `engine/` | Motor de Revenue Management |
+| `dashboard/` | Dashboard do módulo de Revenue Management |
+| `dados/hotels.csv` | Base de dados Hotel Booking Demand |
+| `modelos/hotelpulse_hgb.joblib` | Modelo treinado de previsão |
+| `preparar_dados.py` | Pré-processamento e execução dos experimentos |
+| `previsao_cancelamento.py` | Aplicativo de previsão de cancelamentos |
+| `registros_previsoes.csv` | Histórico das previsões realizadas |
+| `requirements.txt` | Dependências do projeto |
+| `main.py` | Execução do pipeline principal |
 
-## Decisões importantes tomadas neste MVP
+## 5. Tecnologias utilizadas
 
-1. **Coleta de concorrência é manual no início.** Scraping de OTAs quebra
-   com frequência e traz risco de bloqueio/ToS. `import_manual_batch()`
-   deixa isso rápido (5 min/dia) enquanto você valida se o hotel paga
-   pelo produto. Automatize só depois.
+- Python
+- Pandas
+- NumPy
+- Scikit-learn
+- Streamlit
+- SQLAlchemy
+- SQLite
+- Plotly
+- Joblib
 
-2. **"IA" = regras + estatística, não modelo complexo.** O motor em
-   `revenue_engine.py` implementa exatamente as regras da seção 18 do
-   projeto original. Ajuste os limiares em `config.py` (`RULES`) sem
-   tocar no código.
+## 6. Considerações
 
-3. **Recomendação, não decisão automática.** O motor nunca altera
-   tarifa sozinho — grava uma recomendação com status `pendente` que
-   o gestor aceita ou ignora (botões já no dashboard, só falta ligar
-   ao update do banco).
+O HotelPulse reúne dois módulos complementares:
 
-4. **SQLite → Postgres é só trocar variável de ambiente.** Não há
-   código específico de um banco; SQLAlchemy abstrai isso.
+1. **Revenue Management:** análise de desempenho e recomendações para apoiar decisões comerciais e tarifárias.
+2. **Previsão de cancelamentos:** aplicação de Machine Learning para estimar riscos de cancelamento de reservas.
 
-## Próximos passos sugeridos
-
-- [ ] Trocar mock por importação real de CSV do primeiro hotel piloto
-- [ ] Cadastrar concorrentes reais e alimentar manualmente por 2 semanas
-- [ ] Ligar botões "Aceitar/Ignorar" ao update da tabela `recommendations`
-      (para começar a medir acerto das recomendações — seção 20 do doc)
-- [ ] Adicionar envio do resumo semanal por WhatsApp (Twilio/360dialog)
-- [ ] Cadastrar `demand_events` (feriados, eventos locais) para refinar
-      a classificação de demanda
+As previsões são estimativas produzidas pelo modelo, destinadas a apoiar a tomada de decisão, e não garantias de que uma reserva será ou não cancelada.
